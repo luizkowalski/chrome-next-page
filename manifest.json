@@ -3,6 +3,12 @@
   "name": "Page Navigator",
   "version": "1.2",
   "description": "Navigate between pages using left/right arrow keys",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "permissions": [
     "storage"
   ],

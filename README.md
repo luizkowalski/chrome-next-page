@@ -61,6 +61,7 @@ The extension works with URLs containing:
 - `content.js` - Main functionality for detecting URLs and handling keys
 - `options.html` - Settings page interface
 - `options.js` - Settings page functionality
+- `icons/` - Extension icons, exported from `icon.svg`
 
 ## Development
 
