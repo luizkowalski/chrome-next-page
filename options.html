@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <title>Page Navigator Settings</title>
@@ -42,7 +42,7 @@
     }
 
     button {
-      background: #4285f4;
+      background: #3367d6;
       color: white;
       border: none;
       padding: 10px 20px;
@@ -52,7 +52,7 @@
     }
 
     button:hover {
-      background: #3367d6;
+      background: #2850a7;
     }
 
     .examples {
@@ -112,6 +112,7 @@
     <h2>Custom Patterns</h2>
     <p>Add your own patterns in JSON format. Each pattern should have a <code>pattern</code> (regex) and <code>replacement</code> template:</p>
 
+    <label for="customPatterns">Custom patterns (JSON)</label>
     <textarea id="customPatterns" placeholder='[
   {
     "pattern": "/offset/(\\d+)",
@@ -123,7 +124,9 @@
   }
 ]'></textarea>
 
-    <div class="status" id="status"></div>
+    <div role="status">
+      <div class="status" id="status"></div>
+    </div>
 
     <button id="saveButton">Save Settings</button>
     <button id="resetButton">Reset to Default</button>
