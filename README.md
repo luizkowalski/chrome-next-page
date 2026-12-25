@@ -10,7 +10,7 @@ A simple Chrome extension that allows you to navigate between pages using left a
   - `?page=2` or `?pages=2` 
   - `?p=2`
 - **Custom Patterns**: Add your own URL patterns via the options page
-- **Input Field Safety**: Only works when not typing in input fields
+- **Input Field Safety**: Ignores arrow keys in form fields, media players and keyboard shortcuts
 
 ## Installation
 
@@ -40,16 +40,12 @@ Custom patterns use JSON format with regex patterns:
 
 ```json
 [
-  {
-    "pattern": "/offset/(\\d+)",
-    "replacement": "/offset/$1"
-  },
-  {
-    "pattern": "[?&]start=(\\d+)",
-    "replacement": "?start=$1"
-  }
+  { "pattern": "/seite/(\\d+)" },
+  { "pattern": "[?&]pg=(\\d+)" }
 ]
 ```
+
+Each pattern must capture the page number. The arrow keys change it by 1, so item offsets such as `?start=10` are not supported.
 
 ## Supported URL Patterns
 
@@ -61,6 +57,18 @@ The extension works with URLs containing:
 ## Files
 
 - `manifest.json` - Extension configuration
+- `patterns.js` - Built-in patterns and custom pattern validation
 - `content.js` - Main functionality for detecting URLs and handling keys
 - `options.html` - Settings page interface
 - `options.js` - Settings page functionality
+
+## Development
+
+```sh
+bun install
+bunx playwright install chromium
+bun run test
+bun run lint
+```
+
+The tests load the unpacked extension into a real Chromium.

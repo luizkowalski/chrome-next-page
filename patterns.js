@@ -2,39 +2,39 @@ globalThis.PageNavigatorPatterns = (function () {
   const STORAGE_KEY = 'customPatterns'
 
   const DEFAULT_PATTERNS = [
-    { pattern: /\/pages?\/(\d+)/, replacement: '/page/$1' },
-    { pattern: /[?&]pages?=(\d+)/, replacement: '?page=$1' },
-    { pattern: /[?&]p=(\d+)/, replacement: '?p=$1' }
+    /\/pages?\/(\d+)/d,
+    /[?&]pages?=(\d+)/d,
+    /[?&]p=(\d+)/d
   ]
 
-  function validateCustomPatterns (jsonString) {
+  function hasCaptureGroup (pattern) {
+    return new RegExp(`${pattern}|`).exec('').length > 1
+  }
+
+  function parseCustomPatterns (jsonString) {
     const parsed = JSON.parse(jsonString)
     if (!Array.isArray(parsed)) {
       throw new Error('Custom patterns must be an array')
     }
-    parsed.forEach((item, index) => {
-      if (!item.pattern || !item.replacement) {
-        throw new Error(`Pattern ${index + 1} must have both 'pattern' and 'replacement' fields`)
+    return parsed.map((item, index) => {
+      if (!item?.pattern) {
+        throw new Error(`Pattern ${index + 1} must have a 'pattern' field`)
       }
-      RegExp(item.pattern)
+      const regex = new RegExp(item.pattern, 'd')
+      if (!hasCaptureGroup(item.pattern)) {
+        throw new Error(`Pattern ${index + 1} must capture the page number, e.g. (\\d+)`)
+      }
+      return regex
     })
-    return parsed
-  }
-
-  function normalizePatterns (entries) {
-    return entries.map((item) => ({
-      pattern: item.pattern instanceof RegExp ? item.pattern : new RegExp(item.pattern),
-      replacement: item.replacement
-    }))
   }
 
   function loadPatterns (callback) {
     chrome.storage.sync.get([STORAGE_KEY], (result) => {
-      let patterns = [...DEFAULT_PATTERNS]
+      let patterns = DEFAULT_PATTERNS
       const stored = result[STORAGE_KEY]
       if (stored) {
         try {
-          patterns = [...patterns, ...normalizePatterns(validateCustomPatterns(stored))]
+          patterns = [...DEFAULT_PATTERNS, ...parseCustomPatterns(stored)]
         } catch (e) {
           console.warn('Invalid custom patterns in storage')
         }
@@ -43,5 +43,5 @@ globalThis.PageNavigatorPatterns = (function () {
     })
   }
 
-  return { STORAGE_KEY, DEFAULT_PATTERNS, validateCustomPatterns, normalizePatterns, loadPatterns }
+  return { STORAGE_KEY, DEFAULT_PATTERNS, parseCustomPatterns, loadPatterns }
 })()

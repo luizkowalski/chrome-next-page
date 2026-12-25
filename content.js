@@ -1,51 +1,43 @@
 const { DEFAULT_PATTERNS, loadPatterns } = globalThis.PageNavigatorPatterns
 
-let pagePatterns = [...DEFAULT_PATTERNS]
-loadPatterns((patterns) => {
-  pagePatterns = patterns
-})
+const PAGE_LABEL = /^(?:go to )?page (\d+)(?: of \d+)?$/i
+const PAGINATION = ':is(nav, [role="navigation"], [class*="pagination" i], [aria-label*="pagination" i])'
+const NEXT_CONTROLS = [
+  'a[rel~="next"]',
+  '.artdeco-pagination__button--next',
+  '[aria-label="Next page" i]',
+  '[aria-label="Go to next page" i]',
+  `${PAGINATION} [aria-label="Next" i]`
+]
+const PREVIOUS_CONTROLS = [
+  'a[rel~="prev"]',
+  'a[rel~="previous"]',
+  '.artdeco-pagination__button--previous',
+  '[aria-label="Previous page" i]',
+  '[aria-label="Go to previous page" i]',
+  `${PAGINATION} [aria-label="Previous" i]`
+]
+const ARROW_KEY_CONTROLS = 'input, textarea, select, audio, video'
 
-function detectPageNumber (url) {
-  for (const config of pagePatterns) {
-    const match = url.match(config.pattern)
-    if (match) {
-      return {
-        currentPage: parseInt(match[1]),
-        pattern: config.pattern,
-        replacement: config.replacement
-      }
+let pagePatterns = DEFAULT_PATTERNS
+
+function refreshPatterns () {
+  loadPatterns((patterns) => {
+    pagePatterns = patterns
+  })
+}
+
+refreshPatterns()
+chrome.storage.sync.onChanged.addListener(refreshPatterns)
+
+function findPageNumber (url) {
+  for (const pattern of pagePatterns) {
+    const match = pattern.exec(url)
+    if (/^\d+$/.test(match?.[1])) {
+      const [start, end] = match.indices[1]
+      return { value: parseInt(match[1]), start, end }
     }
   }
-  return null
-}
-
-function generateNewUrl (currentUrl, pageInfo, direction) {
-  const newPage = pageInfo.currentPage + direction
-  if (newPage < 1) return null
-
-  if (pageInfo.replacement.includes('/')) {
-    return currentUrl.replace(pageInfo.pattern, pageInfo.replacement.replace('$1', newPage))
-  }
-
-  const url = new URL(currentUrl)
-  const paramName = pageInfo.replacement.split('=')[0].replace('?', '')
-  url.searchParams.set(paramName, newPage)
-  return url.toString()
-}
-
-function pageNumberFor (el) {
-  const href = el.getAttribute('href')
-  if (href) {
-    try {
-      const info = detectPageNumber(new URL(href, window.location.href).href)
-      if (info) return info.currentPage
-    } catch {}
-  }
-
-  const label = el.getAttribute('aria-label') || ''
-  const match = label.match(/\bpage\s+(\d+)\b/i)
-  if (match) return parseInt(match[1])
-
   return null
 }
 
@@ -57,32 +49,19 @@ function opensNewTab (el) {
   return el.tagName === 'A' && (el.target === '_blank' || el.hasAttribute('download'))
 }
 
-function findExactPageControl (targetPage) {
-  const candidates = document.querySelectorAll('a[href], button, [role="button"]')
-  for (const el of candidates) {
-    if (isUsable(el) && pageNumberFor(el) === targetPage) return el
+function findExactPageControl (targetPage, targetUrl) {
+  for (const el of document.querySelectorAll('a[href], button, [role="button"]')) {
+    const label = el.getAttribute('aria-label')?.trim().match(PAGE_LABEL)
+    const isMatch = el.matches('a[href]')
+      ? el.href === targetUrl
+      : label && parseInt(label[1]) === targetPage
+    if (isMatch && isUsable(el)) return el
   }
   return null
 }
 
 function findRelativeControl (direction) {
-  const selectors = direction > 0
-    ? [
-        'a[rel~="next"]',
-        '.artdeco-pagination__button--next',
-        '[aria-label="Next" i]',
-        '[aria-label="Next page" i]',
-        '[aria-label="Go to next page" i]'
-      ]
-    : [
-        'a[rel~="prev"]',
-        'a[rel~="previous"]',
-        '.artdeco-pagination__button--previous',
-        '[aria-label="Previous" i]',
-        '[aria-label="Previous page" i]',
-        '[aria-label="Go to previous page" i]'
-      ]
-
+  const selectors = direction > 0 ? NEXT_CONTROLS : PREVIOUS_CONTROLS
   for (const selector of selectors) {
     const el = document.querySelector(selector)
     if (isUsable(el)) return el
@@ -91,34 +70,34 @@ function findRelativeControl (direction) {
 }
 
 function navigateToPage (direction) {
-  const pageInfo = detectPageNumber(window.location.href)
-  if (!pageInfo) return false
+  const currentUrl = window.location.href
+  const page = findPageNumber(currentUrl)
+  if (!page) return false
 
-  const targetPage = pageInfo.currentPage + direction
+  const targetPage = page.value + direction
   if (targetPage < 1) return false
 
-  const control = findExactPageControl(targetPage) || findRelativeControl(direction)
+  const targetUrl = currentUrl.slice(0, page.start) + targetPage + currentUrl.slice(page.end)
+  const control = findExactPageControl(targetPage, targetUrl) || findRelativeControl(direction)
   if (control && !opensNewTab(control)) {
     control.click()
-    return true
+  } else {
+    window.location.href = targetUrl
   }
-
-  const newUrl = generateNewUrl(window.location.href, pageInfo, direction)
-  if (!newUrl) return false
-
-  window.location.href = newUrl
   return true
 }
 
-document.addEventListener('keydown', function (event) {
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+function isMeantForPage (event) {
+  if (event.defaultPrevented) return false
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false
 
-  const active = document.activeElement
-  if (active && (active.tagName === 'INPUT' ||
-      active.tagName === 'TEXTAREA' ||
-      active.isContentEditable)) {
-    return
-  }
+  const [target] = event.composedPath()
+  return !target.isContentEditable && !target.matches(ARROW_KEY_CONTROLS)
+}
+
+window.addEventListener('keydown', function (event) {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+  if (!isMeantForPage(event)) return
 
   if (navigateToPage(event.key === 'ArrowRight' ? 1 : -1)) {
     event.preventDefault()
