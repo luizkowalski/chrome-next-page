@@ -1,4 +1,6 @@
-const { STORAGE_KEY, validateCustomPatterns } = globalThis.PageNavigatorPatterns
+const { STORAGE_KEY, parseCustomPatterns } = globalThis.PageNavigatorPatterns
+
+let statusTimer
 
 document.addEventListener('DOMContentLoaded', function () {
   chrome.storage.sync.get([STORAGE_KEY], function (result) {
@@ -16,7 +18,7 @@ function saveSettings () {
 
   if (customPatterns) {
     try {
-      validateCustomPatterns(customPatterns)
+      parseCustomPatterns(customPatterns)
     } catch (e) {
       showStatus('error', 'Invalid JSON or pattern format: ' + e.message)
       return
@@ -47,7 +49,8 @@ function showStatus (type, message) {
   status.textContent = message
   status.style.display = 'block'
 
-  setTimeout(function () {
+  clearTimeout(statusTimer)
+  statusTimer = setTimeout(function () {
     status.style.display = 'none'
   }, 3000)
 }
